@@ -1,5 +1,5 @@
 /*
- * hoi4_plugin_doctor.dll —— 钢铁雄心4 插件健康检查（独立 DLL）
+ * hoi4_plugin_doctor.dll —— 钢铁雄心4 插件状态（独立 DLL）
  * 作者：海藻怡
  * SPDX-License-Identifier: MIT
  *
@@ -1063,7 +1063,7 @@ static HWND find_game_window(void) {
 static void build_rows(void) {
     g_row_count = 0;
     wchar_t *line = g_rows[g_row_count].text;
-    swprintf(line, 1024, L"插件体检：共 %d 个 | 已加载 %d | 正常 %d | 警告 %d | 失败 %d",
+    swprintf(line, 1024, L"插件状态：共 %d 个 | 已加载 %d | 正常 %d | 警告 %d | 失败 %d",
              g_plugin_count, g_count_loaded, g_count_ok, g_count_warn, g_count_fail);
     g_rows[g_row_count].color = RGB(255, 255, 255);
     g_row_count++;

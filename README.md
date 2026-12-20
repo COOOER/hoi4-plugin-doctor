@@ -1,10 +1,10 @@
 # hoi4-plugin-doctor
 
-《钢铁雄心4》（Hearts of Iron IV）**插件健康检查**（独立 DLL）。
+《钢铁雄心4》（Hearts of Iron IV）**插件状态**（独立 DLL）。
 
 作者：**海藻怡**
 
-本插件放在游戏目录的 `plugins\` 下，由现有的 `version.dll` 代理加载器自动载入。它不修改 `version.dll`，不 Hook 游戏或 ImGui，在游戏启动约 19.5 秒后对 `plugins\` 里的全部 DLL 做一次体检，为每个 DLL 生成独立日志，并在右上角弹出黑底状态面板。
+本插件放在游戏目录的 `plugins\` 下，由现有的 `version.dll` 代理加载器自动载入。它不修改 `version.dll`，不 Hook 游戏或 ImGui，在游戏启动约 19.5 秒后对 `plugins\` 里的全部 DLL 做一次状态检查，为每个 DLL 生成独立日志，并在右上角弹出黑底状态面板。
 
 ## 功能
 
@@ -67,7 +67,7 @@ plugins\hoi4_plugin_doctor\logs\
 ```
 
 - 每个 DLL 一个独立日志：`<dll文件名>.log`，例如 `hoi4_imgui_loc.dll.log`
-- `summary.log`：本次体检总数、加载数、正常/警告/失败数量及每项详情
+- `summary.log`：本次状态检查总数、加载数、正常/警告/失败数量及每项详情
 - `doctor.log`：doctor 自身运行日志（启动、检查结果、弹窗位置、退出）
 
 单个 DLL 日志会记录：DLL 名称、显示名、完整路径、是否加载、模块路径、大小、SHA256、PE 架构、导出函数数、是否带自检导出、中文状态（`status=正常`）、英文状态码（`status_code=OK`）、判断来源、详情、日志标记数、游戏版本、exe SHA256。
@@ -93,7 +93,7 @@ __declspec(dllexport) int __cdecl Hoi4Plugin_GetStatus(char *buf, int cap);
 
 - 返回值：`0=正常(OK)`、`1=警告(WARN)`、`2=失败(FAIL)`
 - `buf` 写入 UTF-8 格式说明文字，`cap` 为缓冲区字节数
-- 没有这个导出的插件仍可通过日志被体检
+- 没有这个导出的插件仍可通过日志检查状态
 
 本插件和 `hoi4_plugin_toast.dll` 均按该规范导出。
 

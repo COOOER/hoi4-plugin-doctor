@@ -22,7 +22,7 @@
  * 配置：plugins\hoi4_plugin_doctor\config.ini
  *   [doctor]
  *   delay_ms=19500
- *   hold_ms=5000
+ *   hold_ms=10000
  *   fade_in_ms=500
  *   fade_out_ms=500
  *   show_toast=1
@@ -80,7 +80,8 @@ typedef struct {
     int log_ok;
     int log_ready;
     DWORD file_size;
-    int status;          /* 0=OK 1=WARN 2=FAIL */
+    int status;          /* 0=正常 1=警告 2=失败 */
+    wchar_t note[128];   /* 弹窗中插件下方括号备注，例如（5 项错误） */
 } PluginInfo;
 
 typedef struct {
@@ -116,7 +117,7 @@ static wchar_t g_run_log[PATH_MAX_W];
 static wchar_t g_self_name[MAX_PATH];
 
 static int g_cfg_delay_ms = 19500;
-static int g_cfg_hold_ms = 5000;
+static int g_cfg_hold_ms = 10000;
 static int g_cfg_fade_in_ms = 500;
 static int g_cfg_fade_out_ms = 500;
 static int g_cfg_show_toast = 1;
@@ -367,7 +368,7 @@ static int init_paths(HINSTANCE hinst) {
 
 static void load_config(void) {
     g_cfg_delay_ms = (int)GetPrivateProfileIntW(L"doctor", L"delay_ms", 19500, g_config_file);
-    g_cfg_hold_ms = (int)GetPrivateProfileIntW(L"doctor", L"hold_ms", 5000, g_config_file);
+    g_cfg_hold_ms = (int)GetPrivateProfileIntW(L"doctor", L"hold_ms", 10000, g_config_file);
     g_cfg_fade_in_ms = (int)GetPrivateProfileIntW(L"doctor", L"fade_in_ms", 500, g_config_file);
     g_cfg_fade_out_ms = (int)GetPrivateProfileIntW(L"doctor", L"fade_out_ms", 500, g_config_file);
     g_cfg_show_toast = (int)GetPrivateProfileIntW(L"doctor", L"show_toast", 1, g_config_file);
@@ -727,6 +728,7 @@ typedef int(__cdecl *GetStatusFn)(char *buf, int cap);
 static void detect_status(PluginInfo *pi) {
     /* 能成功加载且没有自检接口/日志的插件（如 hoi4_ime_ui）按正常处理 */
     pi->status = 0;
+    pi->note[0] = 0;
     wcscpy(pi->source, L"loaded");
     wcscpy(pi->detail, L"已加载，无自检接口或日志（按已加载判定为正常）");
 
@@ -749,7 +751,11 @@ static void detect_status(PluginInfo *pi) {
             msgbuf[sizeof(msgbuf) - 1] = 0;
             if (rc == 0) pi->status = 0;
             else if (rc == 1) pi->status = 1;
-            else pi->status = 2;
+            else {
+                /* 已加载但自检报告失败/异常：归为警告 */
+                pi->status = 1;
+                wcscpy(pi->note, L"（自检报告异常）");
+            }
             wcscpy(pi->source, L"export:Hoi4Plugin_GetStatus");
 
             int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
@@ -784,7 +790,9 @@ static void detect_status(PluginInfo *pi) {
     if (ls.found) {
         swprintf(pi->source, 128, L"log:%s", path_basename(ls.path));
         if (ls.fail_count > 0) {
-            pi->status = 2;
+            /* 已加载但日志有错误：归为警告，并在弹窗下方用括号显示错误数量 */
+            pi->status = 1;
+            swprintf(pi->note, 128, L"（%d 项错误）", ls.fail_count);
             const wchar_t *base = path_basename(ls.path);
             if (ls.ok_count > 0) {
                 swprintf(pi->detail, 1024, L"日志 %s：%d 项失败 / %d 项成功", base,
@@ -1061,12 +1069,20 @@ static void build_rows(void) {
     g_row_count++;
 
     int shown = 0;
-    for (int i = 0; i < g_plugin_count && g_row_count < MAX_TOAST_ROWS - 1; ++i) {
+    for (int i = 0; i < g_plugin_count; ++i) {
         const PluginInfo *p = &g_plugins[i];
+        int need = 1 + (p->note[0] ? 1 : 0);
+        if (g_row_count + need + 1 > MAX_TOAST_ROWS) break;
         swprintf(g_rows[g_row_count].text, 1024, L"[%s] %s",
                  status_name(p->status), p->display);
         g_rows[g_row_count].color = status_color(p->status);
         g_row_count++;
+        if (p->note[0]) {
+            /* 插件下方一点，缩进显示括号说明，如“（5 项错误）” */
+            swprintf(g_rows[g_row_count].text, 1024, L"　　%s", p->note);
+            g_rows[g_row_count].color = RGB(235, 205, 140);
+            g_row_count++;
+        }
         shown++;
     }
     if (shown < g_plugin_count && g_row_count < MAX_TOAST_ROWS) {

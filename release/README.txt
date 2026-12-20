@@ -23,11 +23,12 @@ hoi4_plugin_doctor —— 钢铁雄心4 插件健康检查（独立 DLL）
      hoi4_branch.txt 版本
   5. 优先调用插件导出 Hoi4Plugin_GetStatus 获取真实自检结果
   6. 没有导出时读取插件自己的日志做启发式判断：
-     - 有 FAIL / prologue mismatch -> FAIL
-     - 有 OK / [READY] / init done / active -> OK
-     - 有日志但无标记，或无日志无导出 -> WARN
+     - 有 FAIL / prologue mismatch -> 失败
+     - 有 OK / [READY] / init done / active -> 正常
+     - 日志存在但无标记 -> 警告
+     - 能成功加载但没有自检接口/日志（如输入法修复）-> 正常
   7. 写入日志后，在右上角弹出黑底状态面板
-     OK=绿色，WARN=黄色，FAIL=红色，汇总行白色
+     正常=绿色，警告=黄色，失败=红色，汇总行白色
 
 本插件不 Hook 游戏或 ImGui，也不会主动 LoadLibrary 其他插件，
 不会造成重复加载；更新 hoi4.exe 后自身一般不受影响。
@@ -47,7 +48,7 @@ hoi4_plugin_doctor —— 钢铁雄心4 插件健康检查（独立 DLL）
   hoi4_plugin_doctor.dll.log
 
 汇总日志：
-  summary.log       本次体检总数、加载数、OK/WARN/FAIL 数量及每项详情
+  summary.log       本次体检总数、加载数、正常/警告/失败数量及每项详情
   doctor.log        本插件自身运行日志（启动、耗时、弹窗位置）
 
 单个 DLL 日志内容示例：
@@ -59,7 +60,8 @@ hoi4_plugin_doctor —— 钢铁雄心4 插件健康检查（独立 DLL）
   pe_machine=x64
   exports_count=...
   has_self_check=1
-  status=OK
+  status=正常
+  status_code=OK
   source=export:Hoi4Plugin_GetStatus
   detail=...
   game_version=1.20.2.1/develop
@@ -72,9 +74,9 @@ hoi4_plugin_doctor —— 钢铁雄心4 插件健康检查（独立 DLL）
   __declspec(dllexport) int __cdecl Hoi4Plugin_GetStatus(char *buf, int cap);
 
 返回值：
-  0 = OK
-  1 = WARN
-  2 = FAIL
+  0 = 正常（OK）
+  1 = 警告（WARN）
+  2 = 失败（FAIL）
 buf 写入 UTF-8 格式的说明文字，cap 是缓冲区字节数。
 没有这个导出的插件仍然可以通过日志被体检，不影响兼容性。
 本插件和 hoi4_plugin_toast.dll 已按此规范导出。

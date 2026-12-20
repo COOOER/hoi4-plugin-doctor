@@ -725,9 +725,10 @@ static ModEntry *find_loaded_module(const wchar_t *full_path, const wchar_t *dll
 typedef int(__cdecl *GetStatusFn)(char *buf, int cap);
 
 static void detect_status(PluginInfo *pi) {
-    pi->status = 1; /* WARN 默认 */
-    wcscpy(pi->source, L"none");
-    wcscpy(pi->detail, L"已加载，未提供自检接口或日志");
+    /* 能成功加载且没有自检接口/日志的插件（如 hoi4_ime_ui）按正常处理 */
+    pi->status = 0;
+    wcscpy(pi->source, L"loaded");
+    wcscpy(pi->detail, L"已加载，无自检接口或日志（按已加载判定为正常）");
 
     if (!pi->loaded) {
         pi->status = 2;
@@ -786,10 +787,10 @@ static void detect_status(PluginInfo *pi) {
             pi->status = 2;
             const wchar_t *base = path_basename(ls.path);
             if (ls.ok_count > 0) {
-                swprintf(pi->detail, 1024, L"日志 %s: %d 项 FAIL / %d 项 OK", base,
+                swprintf(pi->detail, 1024, L"日志 %s：%d 项失败 / %d 项成功", base,
                          ls.fail_count, ls.ok_count);
             } else {
-                swprintf(pi->detail, 1024, L"日志 %s: %d 项 FAIL", base, ls.fail_count);
+                swprintf(pi->detail, 1024, L"日志 %s：%d 项失败", base, ls.fail_count);
             }
             if (ls.sample_fail[0]) {
                 size_t l = wcslen(pi->detail);
@@ -799,24 +800,31 @@ static void detect_status(PluginInfo *pi) {
             pi->status = 0;
             const wchar_t *base = path_basename(ls.path);
             if (ls.ready > 0 && ls.ok_count > 0) {
-                swprintf(pi->detail, 1024, L"日志 %s: %d 项 OK，存在 ready/init 标记", base, ls.ok_count);
+                swprintf(pi->detail, 1024, L"日志 %s：%d 项成功，存在 ready/init 标记", base, ls.ok_count);
             } else if (ls.ok_count > 0) {
-                swprintf(pi->detail, 1024, L"日志 %s: %d 项 OK", base, ls.ok_count);
+                swprintf(pi->detail, 1024, L"日志 %s：%d 项成功", base, ls.ok_count);
             } else {
-                swprintf(pi->detail, 1024, L"日志 %s: 存在 ready/init 标记", base);
+                swprintf(pi->detail, 1024, L"日志 %s：存在 ready/init 标记", base);
             }
         } else {
             pi->status = 1;
             swprintf(pi->detail, 1024, L"日志 %s 存在，但未发现自检标记", path_basename(ls.path));
         }
     } else {
-        pi->status = 1;
-        wcscpy(pi->source, L"none");
-        wcscpy(pi->detail, L"已加载，未提供自检接口或日志");
+        pi->status = 0;
+        wcscpy(pi->source, L"loaded");
+        wcscpy(pi->detail, L"已加载，无自检接口或日志（按已加载判定为正常）");
     }
 }
 
+/* 状态名称：界面与摘要日志使用中文，单独日志另存英文状态码便于排查 */
 static const wchar_t *status_name(int status) {
+    if (status == 0) return L"正常";
+    if (status == 1) return L"警告";
+    return L"失败";
+}
+
+static const wchar_t *status_code_name(int status) {
     if (status == 0) return L"OK";
     if (status == 1) return L"WARN";
     return L"FAIL";
@@ -852,6 +860,7 @@ static void write_plugin_log(const PluginInfo *pi, const wchar_t *timestamp) {
             L"exports=%s\n"
             L"has_self_check=%d\n"
             L"status=%s\n"
+            L"status_code=%s\n"
             L"source=%s\n"
             L"detail=%s\n"
             L"log_found=%d\n"
@@ -866,7 +875,7 @@ static void write_plugin_log(const PluginInfo *pi, const wchar_t *timestamp) {
             (unsigned long)pi->file_size, pi->sha256,
             pi->pe_ok, pi->pe_dll, pi->pe_machine,
             pi->export_count, pi->exports,
-            pi->has_self_check, status_name(pi->status),
+            pi->has_self_check, status_name(pi->status), status_code_name(pi->status),
             pi->source, pi->detail,
             pi->log_found, pi->log_fail, pi->log_ok, pi->log_ready,
             g_game_version, (unsigned long)g_exe_size, g_exe_sha256);
@@ -1046,7 +1055,7 @@ static HWND find_game_window(void) {
 static void build_rows(void) {
     g_row_count = 0;
     wchar_t *line = g_rows[g_row_count].text;
-    swprintf(line, 1024, L"插件体检：共 %d 个 | 加载 %d | OK %d | WARN %d | FAIL %d",
+    swprintf(line, 1024, L"插件体检：共 %d 个 | 已加载 %d | 正常 %d | 警告 %d | 失败 %d",
              g_plugin_count, g_count_loaded, g_count_ok, g_count_warn, g_count_fail);
     g_rows[g_row_count].color = RGB(255, 255, 255);
     g_row_count++;

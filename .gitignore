@@ -1,0 +1,6 @@
+*.lib
+*.pdb
+*.o
+*.obj
+build/
+dist/

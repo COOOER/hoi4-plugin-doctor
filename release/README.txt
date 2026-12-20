@@ -24,7 +24,7 @@ hoi4_plugin_doctor —— 钢铁雄心4 插件健康检查（独立 DLL）
   5. 优先调用插件导出 Hoi4Plugin_GetStatus 获取真实自检结果
   6. 没有导出时读取插件自己的日志做启发式判断：
      - 未成功加载 -> 失败
-     - 已加载但有 FAIL / prologue mismatch -> 警告，并在该插件下方显示（N 项错误）
+     - 已加载但有 FAIL / prologue mismatch -> 警告，并在该插件名后空三格显示（N 项错误）
      - 已加载且有 OK / [READY] / init done / active -> 正常
      - 已加载但日志存在无标记 -> 警告
      - 已加载但无自检接口/日志（如输入法修复）-> 正常

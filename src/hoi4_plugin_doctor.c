@@ -81,7 +81,7 @@ typedef struct {
     int log_ready;
     DWORD file_size;
     int status;          /* 0=正常 1=警告 2=失败 */
-    wchar_t note[128];   /* 弹窗中插件下方括号备注，例如（5 项错误） */
+    wchar_t note[128];   /* 弹窗中接在插件名后的括号备注，例如（5 项错误） */
 } PluginInfo;
 
 typedef struct {
@@ -790,7 +790,7 @@ static void detect_status(PluginInfo *pi) {
     if (ls.found) {
         swprintf(pi->source, 128, L"log:%s", path_basename(ls.path));
         if (ls.fail_count > 0) {
-            /* 已加载但日志有错误：归为警告，并在弹窗下方用括号显示错误数量 */
+            /* 已加载但日志有错误：归为警告，并在弹窗插件名后空三格显示错误数量 */
             pi->status = 1;
             swprintf(pi->note, 128, L"（%d 项错误）", ls.fail_count);
             const wchar_t *base = path_basename(ls.path);
@@ -1071,18 +1071,16 @@ static void build_rows(void) {
     int shown = 0;
     for (int i = 0; i < g_plugin_count; ++i) {
         const PluginInfo *p = &g_plugins[i];
-        int need = 1 + (p->note[0] ? 1 : 0);
-        if (g_row_count + need + 1 > MAX_TOAST_ROWS) break;
+        if (g_row_count + 2 > MAX_TOAST_ROWS) break;
         swprintf(g_rows[g_row_count].text, 1024, L"[%s] %s",
                  status_name(p->status), p->display);
+        if (p->note[0]) {
+            /* 括号说明接在插件名后，空三格：如“[警告] ImGui汉化   （5 项错误）” */
+            size_t l = wcslen(g_rows[g_row_count].text);
+            swprintf(g_rows[g_row_count].text + l, 1024 - l, L"   %s", p->note);
+        }
         g_rows[g_row_count].color = status_color(p->status);
         g_row_count++;
-        if (p->note[0]) {
-            /* 插件下方一点，缩进显示括号说明，如“（5 项错误）” */
-            swprintf(g_rows[g_row_count].text, 1024, L"　　%s", p->note);
-            g_rows[g_row_count].color = RGB(235, 205, 140);
-            g_row_count++;
-        }
         shown++;
     }
     if (shown < g_plugin_count && g_row_count < MAX_TOAST_ROWS) {
